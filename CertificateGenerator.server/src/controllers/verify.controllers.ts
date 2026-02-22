@@ -1,22 +1,12 @@
-import { Router, Request, Response } from 'express';
-import pool from '../db/pool';
+import { Request, Response } from 'express';
+import * as verifyService from '../services/verify.services';
 
-const router = Router();
-
-// GET /api/verify/:verificationCode
-router.get('/:verificationCode', async (req: Request, res: Response): Promise<void> => {
+export const verifyCertificate = async (req: Request, res: Response): Promise<void> => {
     try {
-        const { verificationCode } = req.params;
+        const { code } = req.params;
+        const cert = await verifyService.verifyCertificate(code as string);
 
-        const result = await pool.query(
-            `SELECT c.*, u.name as issued_by 
-       FROM certificates c 
-       JOIN users u ON c.user_id = u.id 
-       WHERE c.verification_code = $1`,
-            [verificationCode]
-        );
-
-        if (result.rows.length === 0) {
+        if (!cert) {
             res.status(404).json({
                 verified: false,
                 error: 'Certificate not found. Invalid verification code.',
@@ -24,9 +14,8 @@ router.get('/:verificationCode', async (req: Request, res: Response): Promise<vo
             return;
         }
 
-        const cert = result.rows[0];
-
-        if (cert.status !== 'active') {
+        // Check status if it exists on the record
+        if (cert.status && cert.status !== 'active') {
             res.status(200).json({
                 verified: false,
                 error: 'This certificate has been revoked or disabled.',
@@ -49,6 +38,4 @@ router.get('/:verificationCode', async (req: Request, res: Response): Promise<vo
         console.error('Verification error:', error);
         res.status(500).json({ error: 'Verification failed.' });
     }
-});
-
-export default router;
+};

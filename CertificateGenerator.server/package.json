@@ -2,11 +2,11 @@
   "name": "certificate-generator-server",
   "version": "1.0.0",
   "description": "Digital Certificate Generation & Verification System - Backend",
-  "main": "dist/index.js",
+  "main": "dist/server.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/server.js"
   },
   "dependencies": {
     "archiver": "^7.0.1",

@@ -1,44 +1,14 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import fs from "fs";
 import path from "path";
+import { hexToRgb } from "../utils/color.utils";
 
-interface CertificateData {
-  certificate: {
-    id: string;
-    student_name: string;
-    course_name: string;
-    completion_date: string;
-    verification_code: string;
-  };
-  template: {
-    template_image_path: string;
-    canvas_width?: number;
-    canvas_height?: number;
-  };
-  fields: Array<{
-    field_type: string;
-    position_x: number; // pixels relative to displayed image top-left
-    position_y: number; // pixels relative to displayed image top-left
-    font_size: number; // pixels at display scale
-    font_color: string;
-    font_family: string;
-    is_bold: boolean;
-    is_italic: boolean;
-    text_align: string;
-  }>;
-}
-
-function hexToRgb(hex: string) {
-  const cleanHex = hex.replace("#", "");
-  const r = parseInt(cleanHex.substring(0, 2), 16) / 255;
-  const g = parseInt(cleanHex.substring(2, 4), 16) / 255;
-  const b = parseInt(cleanHex.substring(4, 6), 16) / 255;
-  return rgb(r, g, b);
-}
+import { CertificateData } from "../models/certificate.models";
 
 function getFieldValue(
   fieldType: string,
   data: CertificateData["certificate"],
+  label?: string,
 ): string {
   const shortCode = data.verification_code;
   const shortId = data.id.split("-")[0].toUpperCase();
@@ -60,7 +30,8 @@ function getFieldValue(
     case "verification_link":
       return `sarvarth.com/verify/${shortCode}`;
     default:
-      return fieldType;
+      // For custom text fields, use the label the user typed in the designer
+      return label || fieldType;
   }
 }
 
@@ -148,26 +119,6 @@ export async function generateCertificatePdf(
     Courier: { regular: courier, bold: courierBold },
   };
 
-  // ────────────────────────────────────────────────
-  // COORDINATE SYSTEM EXPLANATION:
-  //
-  // In the Template Designer (frontend):
-  //   - The image is displayed at a reduced size (e.g., 650px wide)
-  //   - Fields are positioned using CSS left/top pixels relative to the displayed image
-  //   - position_x and position_y are these CSS pixel values
-  //   - canvas_width and canvas_height are the displayed image dimensions
-  //
-  // In the PDF:
-  //   - The page size equals the image's natural resolution (e.g., 1600x1200)
-  //   - Origin is at bottom-left (y increases upward)
-  //
-  // To convert:
-  //   scaleX = pdfWidth / canvas_width
-  //   scaleY = pdfHeight / canvas_height
-  //   pdfX = position_x * scaleX
-  //   pdfY = pdfHeight - (position_y * scaleY) - (fontSize * scaleX)
-  // ────────────────────────────────────────────────
-
   const canvasWidth =
     template.canvas_width && template.canvas_width > 0
       ? template.canvas_width
@@ -188,7 +139,7 @@ export async function generateCertificatePdf(
 
   // Draw each field onto the PDF
   for (const field of fields) {
-    const text = getFieldValue(field.field_type, certificate);
+    const text = getFieldValue(field.field_type, certificate, field.label);
 
     if (!text) {
       console.warn(`[PDF] Skipping empty field: "${field.field_type}"`);

@@ -1,7 +1,7 @@
 import { Response, NextFunction } from 'express';
-import { AuthRequest } from './auth';
+import { AuthRequest } from './auth.middlewares';
 
-export function roleMiddleware(...roles: string[]) {
+export const roleMiddleware = (...roles: string[]) => {
     return (req: AuthRequest, res: Response, next: NextFunction): void => {
         if (!req.user) {
             res.status(401).json({ error: 'Authentication required.' });
@@ -15,4 +15,4 @@ export function roleMiddleware(...roles: string[]) {
 
         next();
     };
-}
+};

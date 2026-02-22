@@ -96,7 +96,7 @@ function getPreviewValue(
     case "completion_date":
       return "Completion Date";
     default:
-      return fieldType;
+      return fieldType.startsWith("custom_text_") ? "Custom Text" : fieldType;
   }
 }
 
@@ -130,6 +130,9 @@ export default function TemplateDesigner() {
     course_name: "",
     completion_date: "",
   });
+
+  const [customFieldLabel, setCustomFieldLabel] = useState("");
+  const [showCustomInput, setShowCustomInput] = useState(false);
 
   // Current displayed image size
   const [imgDims, setImgDims] = useState({ width: 0, height: 0 });
@@ -215,12 +218,11 @@ export default function TemplateDesigner() {
   };
 
   const addField = (type: string, label: string) => {
-    if (fields.some((f) => f.field_type === type)) {
+    if (!type.startsWith("custom_text_") && fields.some((f) => f.field_type === type)) {
       showToast("error", `"${label}" field already added.`);
       return;
     }
 
-    // Default position: stagger fields vertically
     const newField: Field = {
       id: crypto.randomUUID(),
       field_type: type,
@@ -236,6 +238,18 @@ export default function TemplateDesigner() {
     };
     setFields((prev) => [...prev, newField]);
     setSelectedField(newField);
+  };
+
+  const addCustomField = () => {
+    const label = customFieldLabel.trim();
+    if (!label) {
+      showToast("error", "Please enter a label for the custom field.");
+      return;
+    }
+    const uniqueType = `custom_text_${Date.now()}`;
+    addField(uniqueType, label);
+    setCustomFieldLabel("");
+    setShowCustomInput(false);
   };
 
   // --- Custom drag system using mouse events ---
@@ -382,12 +396,12 @@ export default function TemplateDesigner() {
       setSelectedTemplate((prev) =>
         prev
           ? {
-              ...prev,
-              preview_certificate_id: newCertId,
-              preview_verification_code: newVerifCode,
-              canvas_width: displayWidth,
-              canvas_height: displayHeight,
-            }
+            ...prev,
+            preview_certificate_id: newCertId,
+            preview_verification_code: newVerifCode,
+            canvas_width: displayWidth,
+            canvas_height: displayHeight,
+          }
           : null,
       );
 
@@ -395,8 +409,9 @@ export default function TemplateDesigner() {
         "success",
         `Fields saved! New IDs — Certificate: ${newCertId}, Verification: ${newVerifCode}`,
       );
-    } catch {
-      showToast("error", "Failed to save fields.");
+    } catch (err: any) {
+      const msg = err?.response?.data?.error || "Failed to save fields.";
+      showToast("error", msg);
     } finally {
       setSaving(false);
     }
@@ -537,9 +552,9 @@ export default function TemplateDesigner() {
                       style={
                         isAdded
                           ? {
-                              opacity: 0.6,
-                              cursor: "default",
-                            }
+                            opacity: 0.6,
+                            cursor: "default",
+                          }
                           : {}
                       }
                     >
@@ -565,6 +580,58 @@ export default function TemplateDesigner() {
                     </div>
                   );
                 })}
+
+                {!showCustomInput ? (
+                  <div
+                    className="field-item"
+                    onClick={() => setShowCustomInput(true)}
+                    style={{ borderStyle: "dashed" }}
+                  >
+                    <span>Custom Text</span>
+                    <span style={{ color: "var(--primary-light)" }}>+</span>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "8px",
+                      alignItems: "center",
+                      padding: "4px 0",
+                    }}
+                  >
+                    <input
+                      className="input"
+                      placeholder="Field label"
+                      value={customFieldLabel}
+                      onChange={(e) => setCustomFieldLabel(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && addCustomField()}
+                      autoFocus
+                      style={{ flex: 1, fontSize: "0.85rem" }}
+                    />
+                    <button
+                      className="btn btn-green btn-sm"
+                      onClick={addCustomField}
+                      style={{ whiteSpace: "nowrap", fontSize: "0.8rem" }}
+                    >
+                      Add
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setShowCustomInput(false);
+                        setCustomFieldLabel("");
+                      }}
+                      style={{
+                        fontSize: "0.8rem",
+                        background: "none",
+                        border: "1px solid var(--border-default)",
+                        color: "var(--text-secondary)",
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -587,9 +654,14 @@ export default function TemplateDesigner() {
                   const fieldDef = FIELD_TYPES.find(
                     (ft) => ft.type === field.field_type,
                   );
-                  if (!fieldDef) return null;
+                  const effectiveDef = fieldDef || {
+                    type: field.field_type,
+                    label: field.label,
+                    inputType: "text",
+                    placeholder: "Enter custom text",
+                  };
 
-                  if (fieldDef.inputType === "auto") {
+                  if (effectiveDef.inputType === "auto") {
                     const displayValue =
                       field.field_type === "certificate_id"
                         ? previewCertId || "Save fields to generate"
@@ -607,7 +679,7 @@ export default function TemplateDesigner() {
                             color: "var(--text-secondary)",
                           }}
                         >
-                          {fieldDef.label}
+                          {effectiveDef.label}
                         </label>
                         <div
                           style={{
@@ -638,9 +710,9 @@ export default function TemplateDesigner() {
                           color: "var(--text-secondary)",
                         }}
                       >
-                        {fieldDef.label}
+                        {effectiveDef.label}
                       </label>
-                      {fieldDef.inputType === "date" ? (
+                      {effectiveDef.inputType === "date" ? (
                         <input
                           type="date"
                           className="input"
@@ -653,7 +725,7 @@ export default function TemplateDesigner() {
                         <input
                           type="text"
                           className="input"
-                          placeholder={fieldDef.placeholder}
+                          placeholder={effectiveDef.placeholder}
                           value={previewValues[field.field_type] || ""}
                           onChange={(e) =>
                             updatePreview(field.field_type, e.target.value)
@@ -785,12 +857,14 @@ export default function TemplateDesigner() {
                         draggingFieldId === field.id ? "grabbing" : "grab",
                     }}
                   >
-                    {getPreviewValue(
-                      field.field_type,
-                      previewValues,
-                      previewCertId,
-                      previewVerifCode,
-                    )}
+                    {field.field_type.startsWith("custom_text_")
+                      ? (previewValues[field.field_type] || field.label)
+                      : getPreviewValue(
+                        field.field_type,
+                        previewValues,
+                        previewCertId,
+                        previewVerifCode,
+                      )}
                   </div>
                 ))}
             </div>

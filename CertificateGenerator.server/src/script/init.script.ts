@@ -1,15 +1,15 @@
 import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcrypt';
-import pool from './pool';
+import pool from './pool.script';
 
 export async function initDb(): Promise<void> {
     try {
-        const sqlPath = path.join(__dirname, 'init.sql');
+        const sqlPath = path.join(__dirname, 'init.script.sql');
         const sql = fs.readFileSync(sqlPath, 'utf-8');
         await pool.query(sql);
 
-        // Ensure verification_code is VARCHAR to support short custom codes
+        // Ensure verification_code is VARCHAR
         await pool.query(`
             DO $$ 
             BEGIN 
@@ -24,7 +24,7 @@ export async function initDb(): Promise<void> {
             END $$;
         `);
 
-        // Add canvas_width and canvas_height to templates if missing
+        // Add canvas_width and canvas_height to templates
         await pool.query(`
             DO $$ 
             BEGIN 
@@ -39,7 +39,7 @@ export async function initDb(): Promise<void> {
             END $$;
         `);
 
-        // Alter position columns to REAL for precise draggable positions
+        // Alter position columns to REAL
         await pool.query(`
             DO $$ 
             BEGIN 
@@ -55,7 +55,7 @@ export async function initDb(): Promise<void> {
             END $$;
         `);
 
-        // Add preview ID columns to templates if missing
+        // Add preview ID columns to templates
         await pool.query(`
             DO $$ 
             BEGIN 
@@ -72,7 +72,7 @@ export async function initDb(): Promise<void> {
 
         console.log('Database tables initialized and verified');
 
-        // Seed admin user if not exists
+        // Seed admin user
         const adminCheck = await pool.query(
             'SELECT id FROM users WHERE email = $1',
             ['admin@sarvarth.com']
